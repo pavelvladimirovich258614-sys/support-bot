@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(PYTHONPATH=. \"venv/Scripts/python.exe\":*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
