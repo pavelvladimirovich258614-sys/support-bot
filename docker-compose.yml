@@ -1,7 +1,8 @@
 version: '3.8'
 
 services:
-  bot:
+  neurocash_support:
+    container_name: neurocash_support_container
     build: .
     restart: always
     volumes:
