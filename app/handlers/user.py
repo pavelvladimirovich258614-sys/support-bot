@@ -77,3 +77,20 @@ async def user_message(message: types.Message):
         # Пересылка сообщения админам в рамках существующего тикета (ПАРАЛЛЕЛЬНО!)
         await notify_admins(message.bot, ticket_id, message, is_new=False)
 
+
+@user_router.message(F.photo | F.video | F.document | F.voice | F.audio | F.sticker | F.video_note)
+async def user_media_message(message: types.Message):
+    """Обработка медиа-сообщений от пользователей (фото, видео, документы и т.д.)"""
+    user_id = message.from_user.id
+    ticket_id = await get_user_open_ticket_id(user_id)
+
+    if ticket_id is None:
+        ticket_id = await create_ticket(user_id)
+        await message.answer(f"Ваш тикет #{ticket_id} создан. Ожидайте ответа администратора.")
+
+        # Уведомление для админов (ПАРАЛЛЕЛЬНО!)
+        await notify_admins(message.bot, ticket_id, message, is_new=True)
+    else:
+        # Пересылка медиа админам в рамках существующего тикета (ПАРАЛЛЕЛЬНО!)
+        await notify_admins(message.bot, ticket_id, message, is_new=False)
+
