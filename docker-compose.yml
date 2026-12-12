@@ -1,8 +1,7 @@
-version: '3.8'
+name: neurocash-support-bot-isolated
 
 services:
   neurocash_support:
-    container_name: neurocash_support_container
     build: .
     restart: always
     volumes:
