@@ -1,6 +1,7 @@
 # Environments
 .env
 .env.*
+!.env.example
 venv/
 .idea/
 __pycache__/
