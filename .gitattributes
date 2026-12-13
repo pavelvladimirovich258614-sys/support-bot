@@ -1,0 +1,3 @@
+# Юниты systemd и шаблоны окружения попадают в репозиторий с переводом строки LF.
+deploy/*.service text eol=lf
+deploy/*.env.example text eol=lf
