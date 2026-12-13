@@ -13,7 +13,8 @@
 | База SQLite | `/home/botdeploy/support-bot-runtime/data/support.db` | 600 |
 | Бэкапы базы | `/home/botdeploy/support-bot-runtime/data/backups/` | 700 |
 | Lock единственного экземпляра | `/home/botdeploy/support-bot-runtime/data/support-bot.lock` | — |
-| Юнит systemd | `/etc/systemd/system/support-bot.service` | 644 |
+| Юнит systemd (системный вариант) | `/etc/systemd/system/support-bot.service` | 644 |
+| Юнит systemd (вариант без root) | `/home/botdeploy/.config/systemd/user/support-bot.service` | 644 |
 
 Токен бота, ID администраторов и данные пользователей лежат вне рабочей копии Git.
 
@@ -44,9 +45,14 @@ nano /home/botdeploy/support-bot-runtime/etc/support-bot.env
 - `ADMIN_IDS` — только числовые Telegram ID через запятую. Username не принимается: конфигурация с username падает при старте, доступ не выдаётся.
 - `DB_PATH` — абсолютный путь к базе вне рабочей копии Git.
 
+База создаётся сама при первом старте (`create_tables` в `app/main.py`).
+
 ## 3. Юнит systemd
 
-Выполняется от root:
+Включать можно только один вариант: оба поднимают один и тот же `flock`, поэтому второй экземпляр не запустится,
+но служба будет падать и перезапускаться.
+
+### Вариант A — системный юнит (нужен root)
 
 ```bash
 install -m 644 /home/botdeploy/support-bot/deploy/support-bot.service /etc/systemd/system/support-bot.service
@@ -54,8 +60,25 @@ systemctl daemon-reload
 systemctl enable --now support-bot
 ```
 
-Юнит системный, поэтому `loginctl enable-linger` не нужен: `WantedBy=multi-user.target` поднимает бота после перезагрузки сервера.
-`ExecStart` обёрнут в `flock -n`: второй экземпляр при живом первом не запустится и не поднимет второй polling.
+`WantedBy=multi-user.target` поднимает бота после перезагрузки сервера, `loginctl enable-linger` не нужен.
+
+### Вариант B — пользовательский юнит (без root)
+
+```bash
+loginctl enable-linger botdeploy
+install -D -m 644 /home/botdeploy/support-bot/deploy/support-bot.user.service \
+  /home/botdeploy/.config/systemd/user/support-bot.service
+systemctl --user daemon-reload
+systemctl --user enable --now support-bot
+```
+
+Linger держит менеджер пользователя после выхода из сессии и поднимает его при загрузке сервера,
+поэтому `WantedBy=default.target` даёт автозапуск после перезагрузки.
+
+### Общее
+
+`ExecStart` обёрнут в `flock -n`: при живом первом экземпляре второй не стартует и не поднимет второй polling.
+`Restart=always` перезапускает бота после сбоя; `StartLimitBurst=10` за `StartLimitIntervalSec=300` ограничивает цикл перезапусков.
 
 ## 4. Проверки проекта
 
@@ -68,6 +91,8 @@ BOT_TOKEN=123456:abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN ADMIN_IDS=1 DB_PATH=/t
 
 ## 5. Состояние и журнал
 
+Системный вариант:
+
 ```bash
 systemctl is-active support-bot
 systemctl is-enabled support-bot
@@ -75,13 +100,15 @@ systemctl show support-bot -p MainPID -p NRestarts -p ActiveEnterTimestamp
 journalctl -u support-bot -n 50 --no-pager
 ```
 
+Вариант без root — те же команды с `--user` (`systemctl --user …`, `journalctl --user -u support-bot …`).
+
 ## Обновление
 
 ```bash
 cd /home/botdeploy/support-bot
 git pull --ff-only
 /home/botdeploy/support-bot-runtime/venv/bin/python -m pip install -r requirements.txt
-sudo systemctl restart support-bot
+systemctl --user restart support-bot   # для варианта A: sudo systemctl restart support-bot
 ```
 
 ## Откат
@@ -90,7 +117,7 @@ sudo systemctl restart support-bot
 cd /home/botdeploy/support-bot
 git fetch origin
 git checkout --detach <SHA>
-sudo systemctl restart support-bot
+systemctl --user restart support-bot   # для варианта A: sudo systemctl restart support-bot
 # вернуться на ветку
 git checkout support-bot
 ```
@@ -132,5 +159,5 @@ cat /home/botdeploy/.ssh/support_bot_deploy.pub
 
 ## Ограничения
 
-- Установку юнита, `daemon-reload`, `enable` и `start` выполняет root: у `botdeploy` прав на `/etc/systemd/system` нет.
+- Вариант A (установку юнита, `daemon-reload`, `enable`, `start`) выполняет root: у `botdeploy` прав на `/etc/systemd/system` нет.
 - Авторизация администраторов — только по числовому Telegram ID из `ADMIN_IDS`; проверка покрыта тестами в `tests/test_access_control.py`.

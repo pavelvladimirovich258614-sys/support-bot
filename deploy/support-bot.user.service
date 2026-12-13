@@ -1,0 +1,20 @@
+[Unit]
+Description=Бот поддержки «Тренажёр психолога» (aiogram long polling)
+Documentation=https://github.com/pavelvladimirovich258614-sys/support-bot
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=simple
+WorkingDirectory=/home/botdeploy/support-bot
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/home/botdeploy/support-bot-runtime/etc/support-bot.env
+ExecStart=/usr/bin/flock -n /home/botdeploy/support-bot-runtime/data/support-bot.lock /home/botdeploy/support-bot-runtime/venv/bin/python -m app.main
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
